@@ -30,6 +30,9 @@ public class PrimaryController {
     private TextField nameTextField;
 
     @FXML
+    private TextField phoneNumberTextField;
+
+    @FXML
     private TextArea outputTextArea;
 
     @FXML
@@ -56,6 +59,7 @@ public class PrimaryController {
 
         AccessDataView accessDataViewModel = new AccessDataView();
         nameTextField.textProperty().bindBidirectional(accessDataViewModel.personNameProperty());
+        phoneNumberTextField.textProperty().bindBidirectional(accessDataViewModel.phoneNumberProperty());
         writeButton.disableProperty().bind(accessDataViewModel.isWritePossibleProperty().not());
     }
 
@@ -80,40 +84,50 @@ public class PrimaryController {
     private void switchToSecondary() throws IOException {
         DemoApp.setRoot("secondary");
     }
-    public boolean readFirebase()
-    {
+    public boolean readFirebase() {
         key = false;
 
-        //asynchronously retrieve all documents
-        ApiFuture<QuerySnapshot> future =  DemoApp.fstore.collection("Persons").get();
-        // future.get() blocks on response
+        // asynchronously retrieve all documents
+        ApiFuture<QuerySnapshot> future = DemoApp.fstore.collection("Persons").get();
         List<QueryDocumentSnapshot> documents;
-        try
-        {
+        try {
             documents = future.get().getDocuments();
-            if(documents.size()>0)
-            {
-                System.out.println("Getting (reading) data from firabase database....");
+            if (documents.size() > 0) {
+                System.out.println("Getting (reading) data from Firebase database....");
                 listOfUsers.clear();
-                for (QueryDocumentSnapshot document : documents)
-                {
-                    outputTextArea.setText(outputTextArea.getText()+ document.getData().get("Name")+ " , Age: "+
-                            document.getData().get("Age")+ " \n ");
-                    System.out.println(document.getId() + " => " + document.getData().get("Name"));
-                    person  = new Person(String.valueOf(document.getData().get("Name")),
-                            Integer.parseInt(document.getData().get("Age").toString()));
+                outputTextArea.clear(); // clear previous output before appending new results
+
+                for (QueryDocumentSnapshot document : documents) {
+                    String name = String.valueOf(document.getData().get("Name"));
+                    String age = String.valueOf(document.getData().get("Age"));
+                    Object phoneObj = document.getData().get("Phone Number");
+
+                    // Only include phone if present
+                    String phoneInfo = "";
+                    if (phoneObj != null && !String.valueOf(phoneObj).isBlank()) {
+                        phoneInfo = ", Phone: " + phoneObj;
+                    }
+
+                    // Append to text area
+                    outputTextArea.setText(
+                            outputTextArea.getText() + name + " , Age: " + age + phoneInfo + "\n"
+                    );
+
+                    System.out.println(document.getId() + " => " + name);
+
+                    person = new Person(
+                            name,
+                            Integer.parseInt(age),
+                            phoneObj != null ? String.valueOf(phoneObj) : ""
+                    );
                     listOfUsers.add(person);
                 }
-            }
-            else
-            {
+            } else {
                 System.out.println("No data");
             }
-            key=true;
+            key = true;
 
-        }
-        catch (InterruptedException | ExecutionException ex)
-        {
+        } catch (InterruptedException | ExecutionException ex) {
             ex.printStackTrace();
         }
         return key;
@@ -150,6 +164,7 @@ public class PrimaryController {
         Map<String, Object> data = new HashMap<>();
         data.put("Name", nameTextField.getText());
         data.put("Age", Integer.parseInt(ageTextField.getText()));
+        data.put("Phone Number", phoneNumberTextField.getText());
 
         //asynchronously write data
         ApiFuture<WriteResult> result = docRef.set(data);
